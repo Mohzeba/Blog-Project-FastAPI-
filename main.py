@@ -2,6 +2,7 @@ from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session 
 from database import engine, SessionLocal
 import models, schemas
+from auth import create_token, verify_token
 
 models.Base.metadata.create_all(bind=engine)
 
@@ -15,15 +16,22 @@ def get_db():
     finally: 
         db.close()
 
+# Login API
+@app.post("/login")
+def login():
+    return{"access_token": create_token({"user":"admin"}),
+    "token_type": "bearer"
+    }
+
 # Home Route
 @app.get("/")
 def home():
     return { "message": "Blog API Started"}
 
 
-# Create Blog
+# Create Blog (Protected)
 @app.post("/blogs", response_model = schemas.BlogResponse)
-def create_blog(blog: schemas.BlogCreate, db : Session = Depends(get_db)):
+def create_blog(blog: schemas.BlogCreate, db : Session = Depends(get_db), user = Depends(verify_token)):
     new_blog = models.Blog(
         title = blog.title,
         content = blog.content
@@ -50,9 +58,9 @@ def get_blog(id: int, db: Session = Depends(get_db)):
 
     return blog
 
-#Update Blog API
+#Update Blog API (Protected)
 @app.put("/blogs/{id}", response_model = schemas.BlogResponse)
-def update_blog(id: int, blog: schemas.BlogCreate, db: Session = Depends(get_db)):
+def update_blog(id: int, blog: schemas.BlogCreate, db: Session = Depends(get_db), user = Depends(verify_token)):
     existing_blog = db.query(models.Blog).filter(models.Blog.id == id).first()
 
     if not existing_blog:
@@ -65,9 +73,9 @@ def update_blog(id: int, blog: schemas.BlogCreate, db: Session = Depends(get_db)
 
     return existing_blog
 
-# Delete Blog API
+# Delete Blog API (Protected)
 @app.delete("/blogs/{id}")
-def delete_blog(id: int, db: Session = Depends(get_db)):
+def delete_blog(id: int, db: Session = Depends(get_db), user = Depends(verify_token)):
     blog = db.query(models.Blog).filter(models.Blog.id == id)
 
     if not blog.first():
